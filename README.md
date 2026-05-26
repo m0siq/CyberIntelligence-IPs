@@ -194,4 +194,4 @@ docker compose down -v
 
 ---
 
-*CyberIntelligence IPS — MVP de Ciberseguridad con IA · TFM*
+*CyberIntelligence IPS — MVP de Ciberseguridad con IA 
