@@ -1,0 +1,26 @@
+# ============================================================
+# CyberIntelligence IPS - Dependencias Python
+# Cerebro-Web: Captura, IA, Dashboard
+# ============================================================
+
+# Captura de paquetes en tiempo real
+scapy==2.5.0
+
+# Dashboard interactivo
+streamlit==1.35.0
+
+# Machine Learning - Isolation Forest
+scikit-learn==1.5.0
+
+# Base de datos
+pymongo==4.7.2
+
+# Análisis de datos
+pandas==2.2.2
+numpy==1.26.4
+
+# Visualización (gráfico ECG dinámico)
+plotly==5.22.0
+
+# Serialización del modelo
+joblib==1.4.2

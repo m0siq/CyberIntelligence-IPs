@@ -1,0 +1,110 @@
+version: '3.8'
+
+# ============================================================
+# CyberIntelligence IPS - Orquestación de Contenedores
+# Red aislada: 172.20.0.0/24
+# ============================================================
+
+networks:
+  ips_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+
+volumes:
+  mongo_data:
+
+services:
+
+  # ----------------------------------------------------------
+  # VÍCTIMA: Servidor de producción simulado
+  # IP fija: 172.20.0.10
+  # ----------------------------------------------------------
+  victima:
+    build:
+      context: ./victima
+      dockerfile: Dockerfile
+    container_name: cyberips_victima
+    hostname: victima
+    networks:
+      ips_network:
+        ipv4_address: 172.20.0.10
+    # Capacidades de red para permitir iptables dentro del contenedor
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    privileged: true
+    ports:
+      - "8080:80"     # HTTP simulado expuesto al host
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ----------------------------------------------------------
+  # CEREBRO-WEB: Motor de IA + Captura de paquetes + Dashboard
+  # IP fija: 172.20.0.20
+  # ----------------------------------------------------------
+  cerebro-web:
+    build:
+      context: ./cerebro-web
+      dockerfile: Dockerfile
+    container_name: cyberips_cerebro
+    hostname: cerebro-web
+    networks:
+      ips_network:
+        ipv4_address: 172.20.0.20
+    # Privilegios necesarios para captura de paquetes con Scapy
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    privileged: true
+    # Montar el socket de Docker para poder ejecutar 'docker exec' en la víctima
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./cerebro-web/model:/app/model   # Persistir el modelo entrenado
+    environment:
+      - MONGO_URI=mongodb://db:27017/
+      - VICTIMA_CONTAINER=cyberips_victima
+      - NETWORK_INTERFACE=eth0
+      - DEMO_MODE=false          # Cambiar a 'true' si Scapy no puede capturar
+      - PYTHONUNBUFFERED=1
+    ports:
+      - "8501:8501"              # Dashboard Streamlit
+    depends_on:
+      - db
+      - victima
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+
+  # ----------------------------------------------------------
+  # DB: Base de datos MongoDB para alertas e IPs bloqueadas
+  # IP fija: 172.20.0.30
+  # ----------------------------------------------------------
+  db:
+    image: mongo:6.0
+    container_name: cyberips_mongo
+    hostname: db
+    networks:
+      ips_network:
+        ipv4_address: 172.20.0.30
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    environment:
+      - MONGO_INITDB_DATABASE=cyberips
+    ports:
+      - "27017:27017"            # Expuesto para inspección externa (opcional)
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

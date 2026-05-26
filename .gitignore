@@ -1,0 +1,7 @@
+cerebro-web/model/
+__pycache__/
+*.pyc
+*.pyo
+*.pkl
+.DS_Store
+.env
